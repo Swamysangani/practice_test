@@ -1,0 +1,218 @@
+CREATE TABLE Users (
+    UserID INT PRIMARY KEY,
+    UserName VARCHAR(50),
+    City VARCHAR(50),
+    AccountType VARCHAR(20)
+);
+
+INSERT INTO Users VALUES
+(1,'Aman Verma','Delhi','Premium'),
+(2,'Riya Sen','Mumbai','Regular'),
+(3,'Karan Mehta','Delhi','Regular'),
+(4,'Sneha Kapoor','Bangalore','Premium'),
+(5,'Arjun Singh','Delhi','Premium'),
+(6,'Priya Nair','Chennai','Regular'),
+(7,'Rahul Sharma','Pune','Premium'),
+(8,'Neha Joshi','Mumbai','Regular');
+
+
+CREATE TABLE Restaurants (
+    RestaurantID INT PRIMARY KEY,
+    RestaurantName VARCHAR(100),
+    Cuisine VARCHAR(50),
+    Rating DECIMAL(2,1)
+);
+
+
+INSERT INTO Restaurants VALUES
+(101,'Spice Symphony','North Indian',4.5),
+(102,'Pizza Express','Italian',3.9),
+(103,'Dragon Bowl','Chinese',4.3),
+(104,'Burger House','Fast Food',4.1),
+(105,'Biryani Palace','Hyderabadi',4.7),
+(106,'Taco Fiesta','Mexican',3.8);
+
+
+CREATE TABLE Orders (
+    OrderID INT PRIMARY KEY,
+    UserID INT,
+    RestaurantID INT,
+    BillAmount DECIMAL(10,2),
+    OrderDate DATE,
+    FOREIGN KEY(UserID) REFERENCES Users(UserID),
+    FOREIGN KEY(RestaurantID) REFERENCES Restaurants(RestaurantID)
+);
+
+
+INSERT INTO Orders VALUES
+(501,1,101,1200,'2026-07-15'),
+(502,2,102,450,'2026-07-16'),
+(503,3,101,900,'2026-07-16'),
+(504,4,103,700,'2026-07-17'),
+(505,5,105,1800,'2026-07-17'),
+(506,1,105,2500,'2026-07-18'),
+(507,6,104,600,'2026-07-18'),
+(508,7,101,1500,'2026-07-19'),
+(509,8,103,850,'2026-07-19'),
+(510,3,105,1400,'2026-07-20'),
+(511,5,101,1100,'2026-07-20'),
+(512,1,104,650,'2026-07-21');
+
+
+
+CREATE TABLE Deliveries (
+    DeliveryID INT PRIMARY KEY,
+    OrderID INT,
+    DeliveryStatus VARCHAR(20),
+    DeliveryTimeMinutes INT,
+    FOREIGN KEY(OrderID) REFERENCES Orders(OrderID)
+);
+
+
+INSERT INTO Deliveries VALUES
+(901,501,'Delivered',25),
+(902,502,'Delivered',42),
+(903,503,'Cancelled',15),
+(904,504,'Delivered',38),
+(905,505,'Delivered',28),
+(906,506,'Delivered',50),
+(907,507,'Delivered',22),
+(908,508,'Cancelled',18),
+(909,509,'Delivered',36),
+(910,510,'Delivered',31),
+(911,511,'Delivered',40),
+(912,512,'In-Transit',20);
+
+
+
+-- q1
+SELECT
+    u.UserName,
+    r.RestaurantName,
+    o.BillAmount
+FROM Orders o
+JOIN Users u
+ON o.UserID = u.UserID
+JOIN Restaurants r
+ON o.RestaurantID = r.RestaurantID;
+
+
+-- q2
+SELECT DISTINCT
+    r.RestaurantName
+FROM Restaurants r
+JOIN Orders o
+ON r.RestaurantID = o.RestaurantID
+JOIN Deliveries d
+ON o.OrderID = d.OrderID;
+
+
+-- q3
+SELECT
+    o.OrderID,
+    u.UserName
+FROM Orders o
+JOIN Users u
+ON o.UserID = u.UserID
+JOIN Deliveries d
+ON o.OrderID = d.OrderID
+WHERE d.DeliveryTimeMinutes > 35;
+
+
+-- q4
+SELECT
+    u.UserName,
+    SUM(o.BillAmount) AS TotalSpent
+FROM Users u
+JOIN Orders o
+ON u.UserID = o.UserID
+GROUP BY u.UserName;
+
+
+-- q5
+SELECT
+    u.UserName,
+    COUNT(o.OrderID) AS TotalOrders
+FROM Users u
+LEFT JOIN Orders o
+ON u.UserID = o.UserID
+GROUP BY u.UserName;
+
+
+-- q6
+SELECT
+    r.RestaurantName,
+    SUM(o.BillAmount) AS Revenue
+FROM Restaurants r
+JOIN Orders o
+ON r.RestaurantID = o.RestaurantID
+JOIN Users u
+ON o.UserID = u.UserID
+WHERE u.City = 'Delhi'
+GROUP BY r.RestaurantName
+HAVING SUM(o.BillAmount) > 5000;
+
+
+-- q7
+SELECT
+    r.RestaurantName,
+    COUNT(*) AS CancelledOrders
+FROM Restaurants r
+JOIN Orders o
+ON r.RestaurantID = o.RestaurantID
+JOIN Deliveries d
+ON o.OrderID = d.OrderID
+WHERE d.DeliveryStatus = 'Cancelled'
+GROUP BY r.RestaurantName;
+
+
+-- q8
+SELECT DISTINCT
+    u.UserName,
+    u.City
+FROM Users u
+JOIN Orders o
+ON u.UserID = o.UserID
+WHERE o.BillAmount >
+(
+    SELECT AVG(BillAmount)
+    FROM Orders
+);
+
+
+-- q9
+SELECT
+    r.Cuisine,
+    AVG(d.DeliveryTimeMinutes) AS AvgDeliveryTime
+FROM Restaurants r
+JOIN Orders o
+ON r.RestaurantID = o.RestaurantID
+JOIN Deliveries d
+ON o.OrderID = d.OrderID
+WHERE r.Rating > 4.0
+GROUP BY r.Cuisine;
+
+
+-- q10
+SELECT
+    Cuisine,
+    RestaurantName,
+    OrderCount,
+    RANK() OVER
+    (
+        PARTITION BY Cuisine
+        ORDER BY OrderCount DESC
+    ) AS RestaurantRank
+FROM
+(
+    SELECT
+        r.Cuisine,
+        r.RestaurantName,
+        COUNT(o.OrderID) AS OrderCount
+    FROM Restaurants r
+    LEFT JOIN Orders o
+    ON r.RestaurantID = o.RestaurantID
+    GROUP BY
+        r.Cuisine,
+        r.RestaurantName
+) AS RankedData;
